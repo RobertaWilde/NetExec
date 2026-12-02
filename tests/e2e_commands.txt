@@ -401,3 +401,13 @@ netexec nfs TARGET_HOST -u "" -p "" --enum-shares
 netexec nfs TARGET_HOST -u "" -p "" --get-file /NFStest/test/test.txt ../test.txt
 netexec nfs TARGET_HOST -u "" -p "" --put-file ../test.txt /NFStest/test
 netexec nfs TARGET_HOST -u "" -p "" --chmod 666 /NFStest/test/test.txt
+##### Credential isolation, per-target cred maps and log redaction (batch hardening)
+# Offline acceptance (no target hosts): python tests/run_batch_acceptance.py
+# Credential map TSV format (one binding per line, # comments allowed):
+#   target_selector<TAB>username<TAB>secret<TAB>[domain]
+# target_selector is an IP/hostname, CIDR (e.g. 10.0.0.0/24) or IP range (10.0.0.1-10.0.0.20)
+netexec smb TARGET_HOST -u LOGIN_USERNAME -p LOGIN_PASSWORD --isolate-credentials --allow-cred-reuse --debug --no-progress --log /tmp/nxc-cred-reuse.log
+netexec smb TARGET_HOST -u TEST_USER_FILE -p TEST_PASSWORD_FILE --isolate-credentials --allow-cred-reuse --debug --no-progress
+netexec smb TARGET_HOST -u LOGIN_USERNAME -p LOGIN_PASSWORD --reveal-credentials --no-progress
+# Per-target isolated bindings (create /tmp/target_cred_map.tsv first, then):
+# netexec smb TARGET_HOST --isolate-credentials --cred-map /tmp/target_cred_map.tsv --debug --no-progress

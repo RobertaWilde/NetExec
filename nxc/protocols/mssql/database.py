@@ -220,7 +220,7 @@ class database(BaseDB):
                 q = q.on_conflict_do_update(index_elements=self.UsersTable.primary_key, set_=update_columns)
                 self.db_execute(q, [cred_data])
 
-        nxc_logger.debug(f"add_credential(credtype={credtype}, domain={domain}, username={username}, password={password}, pillaged_from={pillaged_from})")
+        nxc_logger.debug(f"add_credential(credtype={credtype}, domain={domain}, username={username}, pillaged_from={pillaged_from})")
 
     def remove_credentials(self, creds_id):
         """Removes a credential ID from the database"""

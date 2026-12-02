@@ -14,6 +14,7 @@ from nxc.console import nxc_console
 from nxc.logger import nxc_logger
 from nxc.config import nxc_config, nxc_workspace, config_log
 from nxc.database import create_db_engine
+from nxc.credential_guard import CredentialGuard, CredentialConfigError
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import asyncio
 from nxc.helpers import powershell
@@ -83,6 +84,13 @@ def main():
     first_run_setup(nxc_logger)
     args, version_info = gen_cli_args()
 
+    try:
+        credential_guard = CredentialGuard(args)
+    except CredentialConfigError as e:
+        nxc_logger.fail(str(e))
+        exit(1)
+    args.credential_guard = credential_guard
+
     # if these are the same, it might double log to file (two FileHandlers will be added)
     # but this should never happen by accident
     if config_log:
@@ -129,6 +137,17 @@ def main():
                     exit(1)
 
     targets = process_targets(args)
+    credential_guard.set_targets(targets)
+    if credential_guard.audit_path:
+        nxc_logger.display(f"Credential audit trail: {credential_guard.audit_path}")
+    if credential_guard.isolation and not credential_guard.reuse_allowed:
+        nxc_logger.display("Credential isolation enabled: each target uses only its --cred-map bindings; "
+                           "the global credential pool is not reused across targets (pass --allow-cred-reuse to authorize it)")
+    elif credential_guard.isolation and credential_guard.reuse_allowed:
+        nxc_logger.highlight(f"[!] Cross-target credential reuse explicitly enabled with --allow-cred-reuse for "
+                             f"{len(targets)} target(s); all policy decisions and attempts are recorded in the credential audit log")
+    if getattr(args, "reveal_credentials", False):
+        nxc_logger.highlight("[!] Credential masking disabled with --reveal-credentials: supplied secrets will be shown in output and logs")
 
     # The following is a quick hack for the powershell obfuscation functionality, I know this is yucky
     if hasattr(args, "clear_obfscripts") and args.clear_obfscripts:
@@ -218,6 +237,7 @@ def main():
         asyncio.run(start_run(protocol_object, args, db, targets))
     finally:
         db_engine.dispose()
+        credential_guard.close()
 
 
 if __name__ == "__main__":

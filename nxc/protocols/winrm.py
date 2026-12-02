@@ -180,7 +180,7 @@ class winrm(connection):
             self.check_if_admin()
             self.logger.success(f"{self.domain}\\{self.username}:{process_secret(self.password)} {self.mark_pwned()}")
 
-            self.logger.debug(f"Adding credential: {domain}/{self.username}:{self.password}")
+            self.logger.debug(f"Adding credential: {domain}/{self.username}")
             self.db.add_credential("plaintext", domain, self.username, self.password)
             user_id = self.db.get_credential("plaintext", domain, self.username, self.password)
             host_id = self.db.get_hosts(self.host)[0].id

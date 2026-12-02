@@ -105,7 +105,7 @@ class ssh(connection):
                         private_key = f.read().rstrip("\n")
                 cred_id = self.db.add_credential("key", username, password, key=private_key)
             else:
-                self.logger.debug(f"Logging {self.host} with username: {self.username}, password: {self.password}")
+                self.logger.debug(f"Logging {self.host} with username: {self.username}")
                 self.conn.connect(
                     self.host,
                     port=self.port,

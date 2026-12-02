@@ -345,6 +345,9 @@ class connection:
             owned.append(False)  # As these are likely valid we still want to test them if they are specified in the command line
             secrets.append(secret)
             cred_types.append(cred_type)
+            guard = getattr(self.args, "credential_guard", None)
+            if guard is not None:
+                guard.register_secret(secret, cred_type or "secret", source=f"db:cred_id:{c_id}")
 
         if len(secrets) != len(data):
             data = [None] * len(secrets)
@@ -525,6 +528,26 @@ class connection:
             cred_type.extend(parsed_cred_type)
             data.extend(parsed_data)
 
+        guard = getattr(self.args, "credential_guard", None)
+        scope_decision = None
+        if guard is not None:
+            domain, username, owned, secret, cred_type, data, scope_decision = guard.scope_for_target(
+                self.hostname, self.host, domain, username, owned, secret, cred_type, data, self.domain
+            )
+            self.cred_scope = scope_decision
+            if scope_decision["skipped"]:
+                self.logger.fail(
+                    f"No isolated credential binding for target {self.hostname}; skipping authentication "
+                    "(configure --cred-map for this target or pass --allow-cred-reuse to reuse the global credential pool)"
+                )
+                return False
+            if not scope_decision["global_allowed"] and (self.args.use_kcache or self.certificate_auth or (hasattr(self.args, "laps") and self.args.laps)):
+                self.logger.fail(
+                    f"Global credential material (Kerberos cache/certificate/LAPS pool) cannot be reused across targets "
+                    f"for {self.hostname} without --allow-cred-reuse; skipping authentication"
+                )
+                return False
+
         if self.args.use_kcache:
             self.logger.debug("Trying to authenticate using Kerberos cache")
             with sem:
@@ -557,7 +580,8 @@ class connection:
         if not self.args.no_bruteforce:
             for secr_index, secr in enumerate(secret):
                 for user_index, user in enumerate(username):
-                    if self.try_credentials(domain[user_index], user, owned[user_index], secr, cred_type[secr_index], data[secr_index]):
+                    login_succeeded = self.run_credential_attempt(domain[user_index], user, owned[user_index], secr, cred_type[secr_index], data[secr_index])
+                    if login_succeeded:
                         owned[user_index] = True
                         if not self.args.continue_on_success:
                             return True
@@ -566,10 +590,29 @@ class connection:
                 self.logger.error("Number provided of usernames and passwords/hashes do not match!")
                 return False
             for user_index, user in enumerate(username):
-                if self.try_credentials(domain[user_index], user, owned[user_index], secret[user_index], cred_type[user_index], data[user_index]) and not self.args.continue_on_success:
+                login_succeeded = self.run_credential_attempt(domain[user_index], user, owned[user_index], secret[user_index], cred_type[user_index], data[user_index])
+                if login_succeeded and not self.args.continue_on_success:
                     owned[user_index] = True
                     if not self.args.continue_on_success:
                         return True
+
+    def run_credential_attempt(self, domain, user, owned, secret, cred_type, data):
+        """Run one login attempt and record it in the credential audit trail, including failures that raise."""
+        guard = getattr(self.args, "credential_guard", None)
+        try:
+            succeeded = self.try_credentials(domain, user, owned, secret, cred_type, data)
+        except Exception:
+            if guard is not None:
+                guard.record_attempt(self.hostname, user, secret, cred_type, False)
+            raise
+        self.record_credential_attempt(user, secret, cred_type, succeeded)
+        return succeeded
+
+    def record_credential_attempt(self, username, secret, cred_type, succeeded):
+        """Record one authentication attempt in the run credential audit trail."""
+        guard = getattr(self.args, "credential_guard", None)
+        if guard is not None:
+            guard.record_attempt(self.hostname, username, secret, cred_type, succeeded)
 
     def mark_pwned(self):
         return highlight(f"({pwned_label})" if self.admin_privs else "")

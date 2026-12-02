@@ -12,6 +12,7 @@ from rich.logging import RichHandler
 import functools
 import inspect
 import argparse
+from nxc.redaction import redactor_singleton, redaction_filter
 
 
 def parse_debug_args():
@@ -50,6 +51,7 @@ class SmartDebugRichHandler(RichHandler):
 
     def __init__(self, formatter=None, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.addFilter(redaction_filter)
         if formatter is not None:
             self.setFormatter(formatter)
 
@@ -95,6 +97,10 @@ class NXCAdapter(logging.LoggerAdapter):
         self.extra = extra
         self.merge_extra = merge_extra
         self.output_file = None
+        self.logger.addFilter(redaction_filter)
+        logging.root.addFilter(redaction_filter)
+        for handler in logging.root.handlers:
+            handler.addFilter(redaction_filter)
 
         logging.getLogger("impacket").disabled = True
         logging.getLogger("pypykatz").disabled = True
@@ -114,19 +120,22 @@ class NXCAdapter(logging.LoggerAdapter):
         This is used instead of process() since process() applies to _all_ messages, including debug calls
         """
         if self.extra is None:
-            return f"{msg}", kwargs
+            return redactor_singleton.redact(f"{msg}"), kwargs
 
         if "module_name" in self.extra and len(self.extra["module_name"]) > 11:
             self.extra["module_name"] = self.extra["module_name"][:8] + "..."
 
         # If the logger is being called when hooking the 'options' module function
         if len(self.extra) == 1 and ("module_name" in self.extra):
-            return (f"{colored(self.extra['module_name'], 'cyan', attrs=['bold']):<64} {msg}", kwargs)
+            formatted = f"{colored(self.extra['module_name'], 'cyan', attrs=['bold']):<64} {msg}"
+            return redactor_singleton.redact(formatted), kwargs
 
         # If the logger is being called from a protocol
         module_name = colored(self.extra["module_name"], "cyan", attrs=["bold"]) if "module_name" in self.extra else colored(self.extra["protocol"], "blue", attrs=["bold"])
 
-        return (f"{module_name:<24} {self.extra['host']:<15} {self.extra['port']:<6} {self.extra['hostname'] if self.extra['hostname'] else 'NONE':<16} {msg}", kwargs)
+        formatted = f"{module_name:<24} {self.extra['host']:<15} {self.extra['port']:<6} {self.extra['hostname'] if self.extra['hostname'] else 'NONE':<16} {msg}"
+
+        return (redactor_singleton.redact(formatted), kwargs)
 
     @no_debug
     def display(self, msg, *args, **kwargs):
@@ -190,11 +199,13 @@ class NXCAdapter(logging.LoggerAdapter):
 
         file_handler = RotatingFileHandler(output_file, maxBytes=100000, encoding="utf-8")
 
+        file_handler.addFilter(redaction_filter)
+        argv_line = redactor_singleton.redact_argv(sys.argv)
         with file_handler._open() as f:
             if file_creation:
-                f.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}]> {' '.join(sys.argv)}\n\n")
+                f.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}]> {argv_line}\n\n")
             else:
-                f.write(f"\n[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}]> {' '.join(sys.argv)}\n\n")
+                f.write(f"\n[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}]> {argv_line}\n\n")
 
         file_handler.setFormatter(file_formatter)
         self.logger.addHandler(file_handler)

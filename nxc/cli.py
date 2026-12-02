@@ -39,6 +39,7 @@ def gen_cli_args():
     output_group = output_parser.add_argument_group("Output Options")
     output_group.add_argument("--no-progress", action="store_true", help="do not displaying progress bar during scan")
     output_group.add_argument("--log", metavar="LOG", help="export result into a custom file")
+    output_group.add_argument("--reveal-credentials", action="store_true", help="show supplied credentials in console and log output instead of masking them (default: masked)")
     log_level = output_group.add_mutually_exclusive_group()
     log_level.add_argument("--verbose", action="store_true", help="enable verbose output")
     log_level.add_argument("--debug", action="store_true", help="enable debug level information")
@@ -96,6 +97,9 @@ def gen_cli_args():
     credential_group.add_argument("--gfail-limit", metavar="LIMIT", type=int, help="max number of global failed login attempts")
     credential_group.add_argument("--ufail-limit", metavar="LIMIT", type=int, help="max number of failed login attempts per username")
     credential_group.add_argument("--fail-limit", metavar="LIMIT", type=int, help="max number of failed login attempts per host")
+    credential_group.add_argument("--isolate-credentials", action="store_true", help="isolate credentials per target: only --cred-map bindings are used unless --allow-cred-reuse is set")
+    credential_group.add_argument("--cred-map", metavar="CRED_MAP_FILE", default=None, help="TSV file mapping targets to credentials: target<TAB>username<TAB>secret<TAB>[domain], one binding per line (# comments)")
+    credential_group.add_argument("--allow-cred-reuse", action="store_true", help="explicitly allow the global credential pool (-u/-p/--hash/--aesKey/-id) to be reused across targets in isolated mode; every reuse is recorded in the credential audit log")
 
     kerberos_group = std_parser.add_argument_group("Kerberos Authentication")
     kerberos_group.add_argument("-k", "--kerberos", action="store_true", help="Use Kerberos authentication")

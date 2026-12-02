@@ -4,7 +4,7 @@ from anyio import Path
 from termcolor import colored
 import socket
 import struct
-from nxc.config import host_info_colors
+from nxc.config import host_info_colors, process_secret
 from nxc.connection import connection
 from nxc.helpers.logger import highlight
 from nxc.helpers.path import sanitize_path_component
@@ -141,7 +141,7 @@ class vnc(connection):
             self.admin_privs = True
             self.logger.success(
                 "{} {}".format(
-                    password,
+                    process_secret(password),
                     highlight(f"({self.config.get('nxc', 'pwn3d_label')})" if self.admin_privs else ""),
                 )
             )
@@ -150,11 +150,11 @@ class vnc(connection):
         except TimeoutError:
             # Reporting an unresponsive server as a rejected password would be wrong:
             # nothing was authenticated, so say what actually happened.
-            self.logger.fail(f"{password} - Connection timed out after {self.args.vnc_timeout}s")
+            self.logger.fail(f"{process_secret(password)} - Connection timed out after {self.args.vnc_timeout}s")
             return False
         except Exception as e:
             self.logger.debug(str(e))
-            self.logger.fail(f"{password} - Authentication failed")
+            self.logger.fail(f"{process_secret(password)} - Authentication failed")
             return False
 
     async def screen(self):

@@ -524,13 +524,13 @@ class smb(connection):
             # Only do database/bloodhound stuff if we don't have guest/null auth
             valid_auth = not self.is_guest and self.username
             if valid_auth:
-                self.logger.debug(f"Adding credential: {domain}/{self.username}:{self.password}")
+                self.logger.debug(f"Adding credential: {domain}/{self.username}")
                 self.db.add_credential("plaintext", domain, self.username, self.password)
                 user_id = self.db.get_credential("plaintext", domain, self.username, self.password)
                 host_id = self.db.get_hosts(self.host)[0].id
                 self.db.add_loggedin_relation(user_id, host_id)
             if self.admin_privs and valid_auth:
-                self.logger.debug(f"Adding admin user: {self.domain}/{self.username}:{self.password}@{self.host}")
+                self.logger.debug(f"Adding admin user: {self.domain}/{self.username}@{self.host}")
                 self.db.add_admin_user("plaintext", domain, self.username, self.password, self.host, user_id=user_id)
                 add_user_bh(f"{self.hostname}$", domain, self.logger, self.config)
             if not self.args.local_auth and valid_auth:
