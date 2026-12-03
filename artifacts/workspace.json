@@ -1,0 +1,17 @@
+{
+  "root": "/home/dev/feedback/uid66745",
+  "B": "/home/dev/feedback/uid66745",
+  "sha": "e436a6d60e1851a259917b1d050ab030427b5565",
+  "wslDistro": "Ubuntu-26.04",
+  "source": {
+    "owner": "Pennyw0rth",
+    "repo": "NetExec",
+    "sha": "e436a6d60e1851a259917b1d050ab030427b5565"
+  },
+  "fork": {
+    "owner": "RobertaWilde",
+    "repo": "NetExec",
+    "cloneUrl": "https://github.com/RobertaWilde/NetExec.git"
+  },
+  "at": "2026-12-03T21:50:27.510Z"
+}

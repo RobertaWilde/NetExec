@@ -11,6 +11,7 @@ from nxc.loaders.protocolloader import ProtocolLoader
 from nxc.helpers.logger import highlight
 from nxc.helpers.args import DisplayDefaultsNotNone
 from nxc.logger import nxc_logger, setup_debug_logging
+from nxc.module_output import OUTPUT_FORMATS
 import importlib.metadata
 
 
@@ -39,6 +40,8 @@ def gen_cli_args():
     output_group = output_parser.add_argument_group("Output Options")
     output_group.add_argument("--no-progress", action="store_true", help="do not displaying progress bar during scan")
     output_group.add_argument("--log", metavar="LOG", help="export result into a custom file")
+    output_group.add_argument("--output-format", choices=OUTPUT_FORMATS, default="text", help="module result output format")
+    output_group.add_argument("--json", action="store_true", dest="json_output", help="alias for --output-format jsonl")
     log_level = output_group.add_mutually_exclusive_group()
     log_level.add_argument("--verbose", action="store_true", help="enable verbose output")
     log_level.add_argument("--debug", action="store_true", help="enable debug level information")

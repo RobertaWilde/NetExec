@@ -48,6 +48,26 @@ pipx install git+https://github.com/Pennyw0rth/NetExec
 
 [![Packaging status](https://repology.org/badge/vertical-allrepos/netexec.svg)](https://repology.org/project/netexec/versions)
 
+# Structured module output
+
+Modules emit a shared result envelope with `subject`, `resource`, `result` and `evidence`. The default CLI text output is unchanged. Use `--output-format jsonl` or `--json` to write one schema-validated record per line:
+
+```
+netexec smb TARGET_HOST -u USERNAME -p PASSWORD -M ms17-010 --output-format jsonl
+```
+
+Each section exposes `type`, `id`, `name`; `result` exposes `status`, `message`, `data`; `evidence` exposes `type`, `source`, `data`. Missing values are written as `"<missing>"` and listed in `missing_fields`, so consumers never need protocol-specific branches. The JSON Schema is at `nxc/data/module_output.schema.json`.
+
+Python consumers can parse either JSON or JSON Lines with the same parser:
+
+```python
+from nxc.module_output import parse_module_output
+
+records = parse_module_output(cli_output)
+```
+
+Modules can emit through `context.log.result(...)`, or map existing local fields with `context.log.result_from(source, field_mapping)`. Canonical mappings returned from `on_login`/`on_admin_login` are validated automatically.
+
 # Development
 Development guidelines and recommendations in development
 

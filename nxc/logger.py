@@ -128,9 +128,16 @@ class NXCAdapter(logging.LoggerAdapter):
 
         return (f"{module_name:<24} {self.extra['host']:<15} {self.extra['port']:<6} {self.extra['hostname'] if self.extra['hostname'] else 'NONE':<16} {msg}", kwargs)
 
+    @staticmethod
+    def structured_output():
+        from nxc.module_output import structured_output_enabled
+        return structured_output_enabled()
+
     @no_debug
     def display(self, msg, *args, **kwargs):
         """Display text to console, formatted for nxc"""
+        if self.structured_output():
+            return
         msg, kwargs = self.format(f"{colored('[*]', 'blue', attrs=['bold'])} {msg}", kwargs)
         text = Text.from_ansi(msg)
         nxc_console.print(text, *args, **kwargs)
@@ -139,6 +146,8 @@ class NXCAdapter(logging.LoggerAdapter):
     @no_debug
     def success(self, msg, color="green", *args, **kwargs):
         """Prints some sort of success to the user"""
+        if self.structured_output():
+            return
         msg, kwargs = self.format(f"{colored('[+]', color, attrs=['bold'])} {msg}", kwargs)
         text = Text.from_ansi(msg)
         nxc_console.print(text, *args, **kwargs)
@@ -147,6 +156,8 @@ class NXCAdapter(logging.LoggerAdapter):
     @no_debug
     def highlight(self, msg, *args, **kwargs):
         """Prints a completely yellow highlighted message to the user"""
+        if self.structured_output():
+            return
         msg, kwargs = self.format(f"{colored(msg, 'yellow', attrs=['bold'])}", kwargs)
         text = Text.from_ansi(msg)
         nxc_console.print(text, *args, **kwargs)
@@ -155,10 +166,78 @@ class NXCAdapter(logging.LoggerAdapter):
     @no_debug
     def fail(self, msg, color="red", *args, **kwargs):
         """Prints a failure (may or may not be an error) - e.g. login creds didn't work"""
+        if self.structured_output():
+            return
         msg, kwargs = self.format(f"{colored('[-]', color, attrs=['bold'])} {msg}", kwargs)
         text = Text.from_ansi(msg)
         nxc_console.print(text, *args, **kwargs)
         self.log_console_to_file(text, *args, **kwargs)
+
+    def result(self, subject=None, resource=None, result=None, evidence=None, *, source=None, field_mapping=None, **metadata):
+        """Emit a validated module result; text output remains the default CLI behavior."""
+        from nxc.module_output import ModuleOutputValidationError, emit_module_output, structured_output_enabled
+        extra = self.extra or {}
+        module_metadata = {
+            "module": extra["module_name"].lower() if extra.get("module_name") else None,
+            "protocol": extra.get("protocol"),
+            "host": extra.get("host"),
+        }
+        module_metadata.update(metadata)
+        payload = {
+            "subject": subject,
+            "resource": resource,
+            "result": result,
+            "evidence": evidence,
+        }
+        payload.update(module_metadata)
+        try:
+            return emit_module_output(payload, field_mapping=field_mapping, source=source)
+        except ModuleOutputValidationError as e:
+            message = f"Module output validation failed: {e}"
+            if structured_output_enabled():
+                print(message, file=sys.stderr, flush=True)
+            else:
+                self.fail(message)
+            return None
+
+    def result_from(self, source, field_mapping, subject=None, resource=None, result=None, evidence=None, **metadata):
+        """Map module-specific fields onto the shared schema before emitting."""
+        return self.result(
+            subject=subject,
+            resource=resource,
+            result=result,
+            evidence=evidence,
+            source=source,
+            field_mapping=field_mapping,
+            **metadata,
+        )
+
+    def publish(self, output, **metadata):
+        """Emit canonical output returned by a module callback, ignoring incidental scalar returns."""
+        from nxc.module_output import ModuleOutputValidationError, ModuleResult, emit_module_output, structured_output_enabled
+        if output is None or isinstance(output, (bool, int, float, str, bytes)):
+            return None
+        items = output if isinstance(output, (list, tuple)) else [output]
+        records = []
+        for item in items:
+            if not isinstance(item, (ModuleResult, dict)):
+                continue
+            extra = self.extra or {}
+            module_metadata = {
+                "module": extra["module_name"].lower() if extra.get("module_name") else None,
+                "protocol": extra.get("protocol"),
+                "host": extra.get("host"),
+            }
+            module_metadata.update(metadata)
+            try:
+                records.append(emit_module_output(item, **module_metadata))
+            except ModuleOutputValidationError as e:
+                message = f"Module output validation failed: {e}"
+                if structured_output_enabled():
+                    print(message, file=sys.stderr, flush=True)
+                else:
+                    self.fail(message)
+        return records
 
     def log_console_to_file(self, text, *args, **kwargs):
         """Log the console output to a file

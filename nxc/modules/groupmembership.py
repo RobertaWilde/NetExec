@@ -84,3 +84,40 @@ class NXCModule:
                 group_name = group_parts[0].split("=")[1]
 
                 context.log.highlight(f"{group_name}")
+                fields = {
+                    "subject_type": "account",
+                    "subject_id": self.user,
+                    "subject_name": self.user,
+                    "resource_type": "ldap_group",
+                    "resource_id": group,
+                    "resource_name": group_name,
+                    "result_status": "found",
+                    "result_message": f"User {self.user} is a member of {group_name}",
+                    "result_data": {"distinguished_name": group, "primary_group_id": primaryGroupID},
+                    "evidence_type": "ldap_search",
+                    "evidence_source": searchFilter,
+                    "evidence_data": {"memberOf": memberOf, "attributes": ["memberOf", "primaryGroupID"]},
+                }
+                context.log.result_from(
+                    fields,
+                    {
+                        "subject.type": "subject_type",
+                        "subject.id": "subject_id",
+                        "subject.name": "subject_name",
+                        "resource.type": "resource_type",
+                        "resource.id": "resource_id",
+                        "resource.name": "resource_name",
+                        "result.status": "result_status",
+                        "result.message": "result_message",
+                        "result.data": "result_data",
+                        "evidence.type": "evidence_type",
+                        "evidence.source": "evidence_source",
+                        "evidence.data": "evidence_data",
+                    },
+                )
+        else:
+            context.log.result(
+                subject={"type": "account", "id": self.user, "name": self.user},
+                result={"status": "not_found", "message": f"No group membership found for {self.user}", "data": {"primary_group_id": primaryGroupID}},
+                evidence={"type": "ldap_search", "source": searchFilter, "data": {"memberOf": memberOf, "attributes": ["memberOf", "primaryGroupID"]}},
+            )

@@ -62,15 +62,62 @@ class NXCModule:
         self.logger = context.log
 
     def on_login(self, context, connection):
+        status = "inconclusive"
+        message = "MS17-010 check did not produce a definitive result"
+        evidence = {"host": connection.host, "port": connection.port}
         try:
             if self.check(connection.host):
+                status = "vulnerable"
+                message = "Host is likely vulnerable to MS17-010"
                 context.log.highlight("VULNERABLE")
                 context.log.highlight("Next step: https://www.rapid7.com/db/modules/exploit/windows/smb/ms17_010_eternalblue/")
+            else:
+                status = "not_vulnerable"
+                message = "Host does not appear vulnerable to MS17-010"
         except ConnectionResetError as e:
+            status = "error"
+            message = f"Connection reset during MS17-010 check: {e!s}"
             context.log.debug(f"Error connecting to host when checking for MS17-010: {e!s}")
         except ValueError as e:
             if str(e) == "Buffer size too small (0 instead of at least 32 bytes)":
+                status = "inconclusive"
+                message = "MS17-010 probe returned an unexpected response size"
                 context.log.debug("Buffer size too small, which means the response was not the expected size")
+            else:
+                status = "error"
+                message = f"MS17-010 check failed: {e!s}"
+
+        fields = {
+            "subject_type": "principal",
+            "subject_id": connection.username or connection.host,
+            "subject_name": connection.username or connection.host,
+            "resource_type": "smb_service",
+            "resource_id": f"{connection.host}:{connection.port}",
+            "resource_name": connection.hostname,
+            "result_status": status,
+            "result_message": message,
+            "result_data": {"cve": "CVE-2017-0144", "vulnerable": status == "vulnerable"},
+            "evidence_type": "smb_probe",
+            "evidence_source": "ms17-010",
+            "evidence_data": evidence,
+        }
+        context.log.result_from(
+            fields,
+            {
+                "subject.type": "subject_type",
+                "subject.id": "subject_id",
+                "subject.name": "subject_name",
+                "resource.type": "resource_type",
+                "resource.id": "resource_id",
+                "resource.name": "resource_name",
+                "result.status": "result_status",
+                "result.message": "result_message",
+                "result.data": "result_data",
+                "evidence.type": "evidence_type",
+                "evidence.source": "evidence_source",
+                "evidence.data": "evidence_data",
+            },
+        )
 
     def generate_smb_proto_payload(self, *protos):
         """

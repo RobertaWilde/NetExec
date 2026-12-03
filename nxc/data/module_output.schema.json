@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.netexec.wiki/schemas/module-output-v1.json",
+  "title": "NetExec module output",
+  "description": "Unified module result envelope. Missing values use the literal string <missing> and are listed in missing_fields.",
+  "type": "object",
+  "required": [
+    "schema",
+    "module",
+    "protocol",
+    "host",
+    "subject",
+    "resource",
+    "result",
+    "evidence",
+    "missing_fields"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "nxc.module-output/v1"
+    },
+    "module": {
+      "$ref": "#/$defs/value"
+    },
+    "protocol": {
+      "$ref": "#/$defs/value"
+    },
+    "host": {
+      "$ref": "#/$defs/value"
+    },
+    "subject": {
+      "$ref": "#/$defs/subject"
+    },
+    "resource": {
+      "$ref": "#/$defs/resource"
+    },
+    "result": {
+      "$ref": "#/$defs/result"
+    },
+    "evidence": {
+      "$ref": "#/$defs/evidence"
+    },
+    "missing_fields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "value": {},
+    "subject": {
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "name"
+      ],
+      "$ref": "#/$defs/subjectProperties"
+    },
+    "resource": {
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "name"
+      ],
+      "$ref": "#/$defs/resourceProperties"
+    },
+    "result": {
+      "type": "object",
+      "required": [
+        "status",
+        "message",
+        "data"
+      ],
+      "$ref": "#/$defs/resultProperties"
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "type",
+        "source",
+        "data"
+      ],
+      "$ref": "#/$defs/evidenceProperties"
+    },
+    "subjectProperties": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/value"
+        },
+        "id": {
+          "$ref": "#/$defs/value"
+        },
+        "name": {
+          "$ref": "#/$defs/value"
+        }
+      },
+      "additionalProperties": true
+    },
+    "resourceProperties": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/value"
+        },
+        "id": {
+          "$ref": "#/$defs/value"
+        },
+        "name": {
+          "$ref": "#/$defs/value"
+        }
+      },
+      "additionalProperties": true
+    },
+    "resultProperties": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/value"
+        },
+        "message": {
+          "$ref": "#/$defs/value"
+        },
+        "data": {
+          "$ref": "#/$defs/value"
+        }
+      },
+      "additionalProperties": true
+    },
+    "evidenceProperties": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/value"
+        },
+        "source": {
+          "$ref": "#/$defs/value"
+        },
+        "data": {
+          "$ref": "#/$defs/value"
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

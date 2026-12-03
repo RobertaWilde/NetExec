@@ -266,6 +266,7 @@ class connection:
             module_logger = NXCAdapter(
                 extra={
                     "module_name": module.name.upper(),
+                    "protocol": self.protocol,
                     "host": self.host,
                     "port": self.port,
                     "hostname": self.hostname,
@@ -278,11 +279,11 @@ class connection:
 
             if hasattr(module, "on_login"):
                 self.logger.debug(f"Module {module.name} has on_login method")
-                module.on_login(context, self)
+                context.log.publish(module.on_login(context, self))
 
             if self.admin_privs and hasattr(module, "on_admin_login"):
                 self.logger.debug(f"Module {module.name} has on_admin_login method")
-                module.on_admin_login(context, self)
+                context.log.publish(module.on_admin_login(context, self))
 
     def inc_failed_login(self, username):
         global global_failed_logins, user_failed_logins

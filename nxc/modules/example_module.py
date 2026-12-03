@@ -46,6 +46,14 @@ class NXCModule:
         except Exception as e:
             context.log.exception(f"Exception occurred: {e}")  # This will display an exception traceback screen after an exception was raised and should only be used for critical errors
 
+        # Emit structured module output for stable downstream parsing.
+        context.log.result(
+            subject={"type": "principal", "id": connection.username, "name": connection.username},
+            resource={"type": "host", "id": connection.host, "name": connection.hostname},
+            result={"status": "success", "message": "Example operation completed", "data": {}},
+            evidence={"type": "module_run", "source": self.name, "data": {}},
+        )
+
     def on_admin_login(self, context, connection):
         """Concurrent.
         Required if on_login is not present

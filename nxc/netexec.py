@@ -12,6 +12,7 @@ from nxc.parsers.ip import process_targets
 from nxc.paths import NXC_PATH, WORKSPACE_DIR
 from nxc.console import nxc_console
 from nxc.logger import nxc_logger
+from nxc.module_output import configure_module_output, flush_module_output, structured_output_enabled
 from nxc.config import nxc_config, nxc_workspace, config_log
 from nxc.database import create_db_engine
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -82,6 +83,9 @@ def main():
     signal.signal(signal.SIGINT, ctrl_c)
     first_run_setup(nxc_logger)
     args, version_info = gen_cli_args()
+    configure_module_output("jsonl" if args.json_output else args.output_format)
+    if structured_output_enabled():
+        args.no_progress = True
 
     # if these are the same, it might double log to file (two FileHandlers will be added)
     # but this should never happen by accident
@@ -218,6 +222,7 @@ def main():
         asyncio.run(start_run(protocol_object, args, db, targets))
     finally:
         db_engine.dispose()
+        flush_module_output()
 
 
 if __name__ == "__main__":
